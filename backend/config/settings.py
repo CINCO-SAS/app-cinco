@@ -53,8 +53,11 @@ ALLOWED_HOSTS = [
     '192.168.79.11', 
     '127.0.0.1', 
     'localhost',
-    '.trycloudflare.com',
 ]
+
+env_allowed_hosts = os.environ.get('ALLOWED_HOSTS', '').strip()
+if env_allowed_hosts:
+    ALLOWED_HOSTS.extend([h.strip() for h in env_allowed_hosts.split(',') if h.strip()])
 
 # CORS: Solo permitir orígenes específicos (whitelist)
 CORS_ALLOW_ALL_ORIGINS = False  # ✅ Seguridad mejorada
@@ -67,9 +70,7 @@ CORS_ALLOWED_ORIGINS = [
     "https://www.frontend.cincosas.com",
 ]
 
-CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https:\/\/.*\.trycloudflare\.com$",
-]
+CORS_ALLOWED_ORIGIN_REGEXES = []
 
 CORS_EXPOSE_HEADERS = [
     "Content-Disposition",
@@ -80,22 +81,23 @@ CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:3000",
     "https://frontend.cincosas.com",
     "https://www.frontend.cincosas.com",
-    "https://*.trycloudflare.com",
 ]
 
-# Configuración de proxy y SSL para túneles (Cloudflare) y reverse proxies
+# Configuración de proxy y SSL para túneles y reverse proxies
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
 
-# Permitir orígenes de túneles en modo desarrollo para pruebas externas
+# Permitir orígenes de túneles únicamente en modo desarrollo para pruebas externas
 if DEBUG:
-    ALLOWED_HOSTS.extend(['.devtunnels.ms', '.ngrok-free.app', '.loca.lt', '*'])
+    ALLOWED_HOSTS.extend(['.trycloudflare.com', '.devtunnels.ms', '.ngrok-free.app', '.loca.lt', '*'])
     CORS_ALLOWED_ORIGIN_REGEXES = [
+        r"^https:\/\/.*\.trycloudflare\.com$",
         r"^https://.*\.devtunnels\.ms$",
         r"^https://.*\.ngrok-free\.app$",
         r"^https://.*\.loca\.lt$",
     ]
     CSRF_TRUSTED_ORIGINS.extend([
+        "https://*.trycloudflare.com",
         "https://*.devtunnels.ms",
         "https://*.ngrok-free.app",
         "https://*.loca.lt",
@@ -190,6 +192,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "password_change": "5/min",
+        "login": "5/min",
     },
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     "EXCEPTION_HANDLER": "apps.common.exceptions.custom_exception_handler",

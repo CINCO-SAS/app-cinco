@@ -8,7 +8,6 @@ from rest_framework.decorators import action
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiResponse, OpenApiTypes
 from django.http import HttpResponse
 from apps.empleados.services import EmpleadoService
-from rest_framework.permissions import AllowAny
 
 
 from rest_framework.parsers import JSONParser, FormParser, MultiPartParser
@@ -345,10 +344,28 @@ class EmpleadoViewSet(ModelViewSet):
         
         if firma_imagen:
             import os
+            import uuid
             from django.core.files.storage import FileSystemStorage
-            from django.utils.text import get_valid_filename
-            
-            filename = get_valid_filename(firma_imagen.name)
+
+            ext = os.path.splitext(firma_imagen.name)[1].lower()
+            if ext not in [".png", ".jpg", ".jpeg"]:
+                return Response(
+                    {"detail": "Formato de imagen no permitido. Solo se aceptan archivos .png, .jpg o .jpeg."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            try:
+                from PIL import Image
+                img = Image.open(firma_imagen)
+                img.verify()
+                firma_imagen.seek(0)
+            except Exception:
+                return Response(
+                    {"detail": "El archivo proporcionado no es una imagen válida o está dañado."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            filename = f"firma_rrhh_{uuid.uuid4().hex}{ext}"
             
             # Guardar en directorio local
             local_dir = EmpleadoService.LOCAL_IMAGE_DIR
@@ -410,7 +427,7 @@ class EmpleadoViewSet(ModelViewSet):
             "can_edit": True
         })
 
-    @action(detail=False, methods=["get"], url_path="certificado-firma-imagen", permission_classes=[AllowAny])
+    @action(detail=False, methods=["get"], url_path="certificado-firma-imagen")
     def get_certificado_firma_imagen(self, request, *args, **kwargs):
         from apps.security.models import CertificadoFirmaConfig
         config = CertificadoFirmaConfig.objects.first()
@@ -430,6 +447,7 @@ class EmpleadoViewSet(ModelViewSet):
         response["Cache-Control"] = "no-cache, no-store, must-revalidate"
         response["Pragma"] = "no-cache"
         response["Expires"] = "0"
+        response["X-Content-Type-Options"] = "nosniff"
         return response
 
 
@@ -440,8 +458,7 @@ def _is_admin_or_programacion(user):
         return True
     try:
         from apps.empleados.models import Empleado
-        from django.db.models import Q
-        empleado = Empleado.objects.filter(Q(cedula=user.username) | Q(id=user.id)).first()
+        empleado = Empleado.objects.filter(cedula=user.username).first()
         if empleado:
             area = (empleado.area or "").strip().upper()
             carpeta = (empleado.carpeta or "").strip().upper()

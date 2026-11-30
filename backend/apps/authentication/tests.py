@@ -155,10 +155,28 @@ class AuthenticationServiceTestCase(TestCase):
             resultado = AuthenticationService.health_check()
 
         self.assertEqual(resultado["status"], "unhealthy")
-        self.assertIn("error", resultado["databases"]["azul"])
+        self.assertEqual(resultado["databases"]["azul"], "error: database_unavailable")
+        self.assertNotIn("Connection refused", resultado["databases"]["azul"])
         self.assertEqual(resultado["databases"]["default"], "connected")
         default_conn.ensure_connection.assert_called_once()
         azul_conn.ensure_connection.assert_called_once()
+
+    def test_serialize_user_requires_password_change(self):
+        """
+        Verifica que serialize_user detecta contraseña igual al username.
+        """
+        user_default_pwd = User.objects.create_user(
+            username="10203040",
+            email="defaultpwd@example.com",
+            password="10203040",
+        )
+        with patch("apps.empleados.models.Empleado.objects.filter") as mock_filter:
+            mock_filter.return_value.first.return_value = None
+            data_default = AuthenticationService.serialize_user(user_default_pwd)
+            data_custom = AuthenticationService.serialize_user(self.user)
+
+        self.assertTrue(data_default["requires_password_change"])
+        self.assertFalse(data_custom["requires_password_change"])
 
     def test_get_secure_cookie_settings(self):
         """

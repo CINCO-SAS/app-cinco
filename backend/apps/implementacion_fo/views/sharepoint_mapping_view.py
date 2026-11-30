@@ -1,6 +1,5 @@
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 from drf_spectacular.utils import extend_schema
@@ -8,6 +7,7 @@ from drf_spectacular.utils import extend_schema
 from apps.implementacion_fo.models import SharePointMappingConfig
 from apps.implementacion_fo.serializers import SharePointMappingConfigSerializer
 from apps.implementacion_fo.services import SharePointMappingService
+from apps.security.permissions.api_permissions import IsAuthenticatedUser
 
 
 class SharePointMappingConfigViewSet(ModelViewSet):
@@ -18,7 +18,7 @@ class SharePointMappingConfigViewSet(ModelViewSet):
 
     queryset = SharePointMappingConfig.objects.all().order_by("barrio")
     serializer_class = SharePointMappingConfigSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticatedUser]
 
     def get_queryset(self):
         qs = SharePointMappingConfig.objects.all().order_by("barrio")
@@ -42,7 +42,7 @@ class SharePointMappingConfigViewSet(ModelViewSet):
         summary="Probar conexión con Microsoft Graph / SharePoint",
         description="Valida que las credenciales de Azure y el enlace a SharePoint sean válidos.",
     )
-    @action(detail=False, methods=["get"], url_path="test-conexion", permission_classes=[AllowAny])
+    @action(detail=False, methods=["get"], url_path="test-conexion")
     def test_conexion(self, request):
         try:
             token = SharePointMappingService.get_access_token()
@@ -75,7 +75,7 @@ class SharePointMappingConfigViewSet(ModelViewSet):
         summary="Listar archivos Excel disponibles en SharePoint",
         description="Explora la biblioteca de documentos y lista los archivos .xlsx para asociar barrios.",
     )
-    @action(detail=False, methods=["get"], url_path="archivos-disponibles", permission_classes=[AllowAny])
+    @action(detail=False, methods=["get"], url_path="archivos-disponibles")
     def archivos_disponibles(self, request):
         try:
             site_id = SharePointMappingService.resolve_site_id()
@@ -115,7 +115,7 @@ class SharePointMappingConfigViewSet(ModelViewSet):
         summary="Listar listas disponibles en SharePoint",
         description="Obtiene las listas personalizadas creadas en el sitio para asociar barrios.",
     )
-    @action(detail=False, methods=["get"], url_path="listas-disponibles", permission_classes=[AllowAny])
+    @action(detail=False, methods=["get"], url_path="listas-disponibles")
     def listas_disponibles(self, request):
         try:
             listas = SharePointMappingService.list_sharepoint_lists()
