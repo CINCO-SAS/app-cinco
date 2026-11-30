@@ -10,6 +10,7 @@ export type AuthUser = {
   foto?: string;
   area?: string;
   carpeta?: string;
+  requires_password_change?: boolean;
 };
 
 export type LoginPayload = {

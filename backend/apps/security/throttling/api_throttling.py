@@ -24,6 +24,25 @@ class PasswordChangeRateThrottle(SimpleRateThrottle):
         }
 
 
+class LoginRateThrottle(SimpleRateThrottle):
+    """
+    Limita la cantidad de intentos de inicio de sesión para prevenir ataques de fuerza bruta.
+    Usa la dirección IP del cliente y el username intentado.
+    """
+    scope = 'login'
+
+    def get_cache_key(self, request, view):
+        ident = self.get_ident(request)
+        username = str((getattr(request, 'data', {}) or {}).get("username", "")).strip().lower()
+        if username:
+            ident = f"{ident}_{username}"
+
+        return self.cache_format % {
+            'scope': self.scope,
+            'ident': ident,
+        }
+
+
 class APIKeyRateThrottle(BaseThrottle):
     """
     Rate limiting basado en el límite configurado en cada API Key

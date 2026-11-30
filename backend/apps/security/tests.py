@@ -335,3 +335,61 @@ class LegacyIdentityServiceTestCase(TestCase):
             LegacyIdentityService.exchange_legacy_token(token)
 
         self.assertIn("ya fue utilizado", str(context.exception))
+
+
+class SecurityHardeningTestCase(TestCase):
+    """Pruebas unitarias para los ajustes de seguridad en red y throttling."""
+
+    def test_get_client_ip_prioriza_headers_proxy(self):
+        """Verifica prioridad de headers de proxy y fallback a REMOTE_ADDR."""
+        auth = APIKeyAuthentication()
+        factory = APIRequestFactory()
+
+        req_cf = factory.get(
+            "/",
+            HTTP_CF_CONNECTING_IP=" 198.51.100.10 ",
+            HTTP_X_REAL_IP="203.0.113.5",
+            HTTP_X_FORWARDED_FOR="203.0.113.9, 10.0.0.1",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        self.assertEqual(auth.get_client_ip(req_cf), "198.51.100.10")
+
+        req_real = factory.get("/", HTTP_X_REAL_IP=" 203.0.113.5 ", REMOTE_ADDR="127.0.0.1")
+        self.assertEqual(auth.get_client_ip(req_real), "203.0.113.5")
+
+        req_xff = factory.get("/", HTTP_X_FORWARDED_FOR=" 203.0.113.9 , 10.0.0.1", REMOTE_ADDR="127.0.0.1")
+        self.assertEqual(auth.get_client_ip(req_xff), "203.0.113.9")
+
+        req_remote = factory.get("/", REMOTE_ADDR="127.0.0.1")
+        self.assertEqual(auth.get_client_ip(req_remote), "127.0.0.1")
+
+    def test_login_rate_throttle_cache_key(self):
+        """Verifica que LoginRateThrottle incluye IP y username normalizado."""
+        from apps.security.throttling.api_throttling import LoginRateThrottle
+
+        throttle = LoginRateThrottle()
+        request = APIRequestFactory().post("/auth/login/", {"username": " AdminUser "}, format="json")
+        request.data = {"username": " AdminUser "}
+        cache_key = throttle.get_cache_key(request, None)
+
+        self.assertIn("login", cache_key)
+        self.assertIn("adminuser", cache_key)
+
+    @override_settings(DEBUG=False)
+    def test_ia_dev_debug_mode_restringido_en_produccion(self):
+        """Verifica que _request_debug_mode solo permite debug a superuser/staff si DEBUG=False."""
+        from rest_framework.parsers import JSONParser
+        from rest_framework.request import Request
+        from apps.ia_dev.views.chat_view import _request_debug_mode
+
+        factory = APIRequestFactory()
+
+        raw_regular = factory.post("/ia-dev/chat/", {"debug": True}, format="json", HTTP_X_IA_DEV_DEBUG="1")
+        req_regular = Request(raw_regular, parsers=[JSONParser()])
+        req_regular._user = User.objects.create_user(username="regular_ia", password="password123")
+        self.assertFalse(_request_debug_mode(req_regular))
+
+        raw_staff = factory.post("/ia-dev/chat/", {"debug": True}, format="json", HTTP_X_IA_DEV_DEBUG="1")
+        req_staff = Request(raw_staff, parsers=[JSONParser()])
+        req_staff._user = User.objects.create_user(username="staff_ia", password="password123", is_staff=True)
+        self.assertTrue(_request_debug_mode(req_staff))
