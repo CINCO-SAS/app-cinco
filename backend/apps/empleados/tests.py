@@ -3,7 +3,7 @@ from decimal import Decimal
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from rest_framework.parsers import FormParser, JSONParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
@@ -422,3 +422,45 @@ class EmpleadoViewSetTests(TestCase):
             response = view.update_certificado_config(request)
             
         self.assertEqual(response.status_code, 403)
+
+    def test_certificado_firma_imagen_rechaza_anonimo(self):
+        """Verifica que certificado-firma-imagen ya no permite acceso anónimo."""
+        view = EmpleadoViewSet.as_view({"get": "get_certificado_firma_imagen"})
+        request = APIRequestFactory().get("/empleados/empleados/certificado-firma-imagen/")
+        response = view(request)
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_update_certificado_config_rechaza_archivo_invalido(self):
+        """Verifica validación de extensión y cabecera binaria de imagen en firma RRHH."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        view = EmpleadoViewSet()
+
+        # Extensión no permitida
+        req_ext = APIRequestFactory().post(
+            "/empleados/empleados/certificado-config/update/",
+            {
+                "firmante_nombre": "JEFE PRUEBA",
+                "firmante_cargo": "CARGO PRUEBA",
+                "firma_imagen": SimpleUploadedFile("script.txt", b"hola", content_type="text/plain"),
+            },
+        )
+        req_ext.user = MagicMock(is_authenticated=True, is_superuser=True)
+        req_ext = Request(req_ext, parsers=[FormParser(), MultiPartParser()])
+        req_ext.user = MagicMock(is_authenticated=True, is_superuser=True)
+        res_ext = view.update_certificado_config(req_ext)
+        self.assertEqual(res_ext.status_code, 400)
+
+        # Extensión .png pero contenido corrupto / no imagen
+        req_bad = APIRequestFactory().post(
+            "/empleados/empleados/certificado-config/update/",
+            {
+                "firmante_nombre": "JEFE PRUEBA",
+                "firmante_cargo": "CARGO PRUEBA",
+                "firma_imagen": SimpleUploadedFile("fake.png", b"not-a-real-png", content_type="image/png"),
+            },
+        )
+        req_bad = Request(req_bad, parsers=[FormParser(), MultiPartParser()])
+        req_bad.user = MagicMock(is_authenticated=True, is_superuser=True)
+        res_bad = view.update_certificado_config(req_bad)
+        self.assertEqual(res_bad.status_code, 400)

@@ -63,6 +63,16 @@ def _resolve_user_key(request) -> str | None:
 
 
 def _request_debug_mode(request) -> bool:
+    from django.conf import settings
+    user = getattr(request, "user", None)
+    is_privileged = bool(
+        user and getattr(user, "is_authenticated", False) and (
+            getattr(user, "is_superuser", False) or getattr(user, "is_staff", False)
+        )
+    )
+    if not (getattr(settings, "DEBUG", False) or is_privileged):
+        return False
+
     header = str(request.headers.get("X-IA-Dev-Debug", "") or "").strip().lower()
     query = str(request.query_params.get("debug", "") or "").strip().lower()
     body = str(request.data.get("debug", "") or "").strip().lower() if hasattr(request, "data") else ""

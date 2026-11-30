@@ -102,13 +102,20 @@ class APIKeyAuthentication(BaseAuthentication):
         return jwt_auth.extract_authorization_token(request)
 
     def get_client_ip(self, request):
-        """Obtiene la IP del cliente considerando proxies"""
+        """Obtiene la IP del cliente considerando proxies confiables"""
+        cf_connecting_ip = request.META.get('HTTP_CF_CONNECTING_IP')
+        if cf_connecting_ip:
+            return cf_connecting_ip.strip()
+
+        x_real_ip = request.META.get('HTTP_X_REAL_IP')
+        if x_real_ip:
+            return x_real_ip.strip()
+
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
         if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+            return x_forwarded_for.split(',')[0].strip()
+
+        return str(request.META.get('REMOTE_ADDR', '') or '').strip()
 
     def authenticate_header(self, request):
         """

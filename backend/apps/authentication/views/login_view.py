@@ -8,6 +8,7 @@ from apps.authentication.serializers import (
     LoginRequestSerializer,
     LoginResponseSerializer
 )
+from apps.security.throttling.api_throttling import LoginRateThrottle
 
 
 class LoginView(APIView):
@@ -17,6 +18,7 @@ class LoginView(APIView):
     """
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [LoginRateThrottle]
 
     @extend_schema(
         summary="Login de usuario",

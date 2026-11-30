@@ -187,3 +187,22 @@ class SharePointMappingServiceTests(TestCase):
         self.assertTrue(predio.sp_synced)
         self.assertEqual(predio.sp_sync_error, "")
         predio.save.assert_called_once()
+
+
+class SharePointMappingConfigViewSetSecurityTests(TestCase):
+    """Pruebas de permisos en SharePointMappingConfigViewSet."""
+
+    def test_sharepoint_mapping_requiere_autenticacion(self):
+        """Verifica que usuarios anónimos no puedan listar ni probar conexión SharePoint."""
+        from rest_framework.test import APIRequestFactory
+        from apps.implementacion_fo.views.sharepoint_mapping_view import SharePointMappingConfigViewSet
+
+        factory = APIRequestFactory()
+
+        list_view = SharePointMappingConfigViewSet.as_view({"get": "list"})
+        res_list = list_view(factory.get("/implementacion-fo/sharepoint-mapping/"))
+        self.assertIn(res_list.status_code, (401, 403))
+
+        test_conn_view = SharePointMappingConfigViewSet.as_view({"get": "test_conexion"})
+        res_conn = test_conn_view(factory.get("/implementacion-fo/sharepoint-mapping/test-conexion/"))
+        self.assertIn(res_conn.status_code, (401, 403))

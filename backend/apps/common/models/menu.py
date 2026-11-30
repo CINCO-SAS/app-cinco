@@ -59,9 +59,9 @@ class ConfigMenu(models.Model):
                     CASE WHEN manual LIKE %s THEN true ELSE false END,
                     CASE WHEN admin LIKE %s THEN true ELSE false END
                 FROM cinco_base_de_personal
-                WHERE id = %s 
+                WHERE cedula = %s 
                 LIMIT 1
-            """, [url_pattern, url_pattern, url_pattern, url_pattern, url_pattern, url_pattern, user.id])
+            """, [url_pattern, url_pattern, url_pattern, url_pattern, url_pattern, url_pattern, str(user.username)])
 
             row = cursor.fetchone()
 
